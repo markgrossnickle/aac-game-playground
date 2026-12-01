@@ -60,12 +60,14 @@ everything a game author needs; the connection itself is the framework's job.
   pairing is remembered until someone taps Disconnect or Forget. Nothing is
   shared until the user turns sharing on in the AAC app, and the pairing
   carries the bundle's words so the AAC app can share only those.
-- **Connection.** The relay link and same-site channels, reconnects, and a
+- **Connection.** A paired game listens only to its relay link, the AAC app
+  that was allowed; an unpaired game listens to other tabs of the same site.
+  Reconnects, and a
   small "AAC" chip in the bottom-left while a board is sharing. Keep that
   corner free of important UI. A game opened while sharing is already on shows
   "connected" at once; an AAC app that turns sharing off, closes or loses its
-  network turns it off; a revoked pairing ends it, even though same-site
-  channels stay open.
+  network turns it off; a revoked pairing ends it. Words act only while a
+  board is sharing ("connected").
 - **Matching.** Case, punctuation and spacing are ignored. Stable keys from
   the AAC app (for example `cboard.symbol.yes`) match across languages.
 - **Safety.** Duplicate messages act once. Words that arrive more than a few

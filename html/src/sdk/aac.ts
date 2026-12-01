@@ -282,11 +282,13 @@ export function playWithAac(opts: PlayWithAacOptions): AacSession {
   const transports: Transport[] = [];
   const testT = test ? testTransport() : null;
   const pairing = testT ? null : readPairing();
+  // A paired game listens ONLY to its relay link: the AAC app the user
+  // allowed. The same-site channel (another tab of this site) is for unpaired
+  // play on one device; left open next to a pairing, any page of the site
+  // could drive the game, even after the pairing is revoked.
   if (testT) transports.push(testT);
-  else {
-    transports.push(broadcastTransport());
-    if (pairing) transports.push(relayTransport({ relay: pairing.relay, token: pairing.listenerToken }));
-  }
+  else if (pairing) transports.push(relayTransport({ relay: pairing.relay, token: pairing.listenerToken }));
+  else transports.push(broadcastTransport());
 
   // Word history exists only for tests (?aac-test). In normal play a word is
   // acted on and dropped, and words the game does not use are never kept.
@@ -340,9 +342,13 @@ export function playWithAac(opts: PlayWithAacOptions): AacSession {
   const observe = hasParam("test");
   const counter = window as unknown as { __aacHandledCount?: number };
   if (observe) counter.__aacHandledCount = 0;
+  // Words act only while a board is sharing over a live link ("connected"):
+  // not before its hello, not after bye or a lost or revoked link. The dev
+  // panel (injected, development builds only) is the one exception.
+  const live = (meta?: object): boolean => state === "connected" || (meta as { injected?: boolean } | undefined)?.injected === true;
   listener.on("word", (d) => {
     const fn = d.word ? handlers.get(d.word) : undefined;
-    if (!fn || !d.word) return;
+    if (!fn || !d.word || !live(d.meta)) return;
     handled?.push(d.word);
     if (observe) counter.__aacHandledCount = (counter.__aacHandledCount ?? 0) + 1;
     fn(d);
@@ -352,7 +358,9 @@ export function playWithAac(opts: PlayWithAacOptions): AacSession {
       if (!d.word) ignored.push(d.text);
     });
   }
-  if (opts.onPhrase) listener.on("phrase", (d) => opts.onPhrase!(d.text, d.words));
+  if (opts.onPhrase) listener.on("phrase", (d) => {
+    if (live()) opts.onPhrase!(d.text, d.words);
+  });
   update();
 
   if (import.meta.env.DEV && !test) {

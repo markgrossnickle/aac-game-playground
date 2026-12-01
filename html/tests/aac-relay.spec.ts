@@ -21,7 +21,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import WebSocket from "ws";
-import { claimPairing, createAacEmitter, relayTransport, revokePairing, type AacEmitter, type Transport } from "aac-bridge";
+import { EVENT, claimPairing, createAacEmitter, createEvent, relayTransport, revokePairing, type AacEmitter, type Transport } from "aac-bridge";
 import { createRelay, lanAddresses } from "aac-bridge/relay";
 
 interface ManifestGame {
@@ -239,7 +239,34 @@ test.describe("AAC over a real relay", () => {
     await expect(page.locator(".aac-connect")).toHaveText("Connect AAC board");
   });
 
-  test("revoking ends the game's pairing even though the same-site channel stays open", async ({ page }) => {
+  test("a paired game ignores other tabs of the site: only the allowed AAC app plays it", async ({ page, context }) => {
+    const s = await pairedHub(page);
+    await page.goto(`${origin}${aacGame!.route}?test`);
+    await expect.poll(() => aacState(page)).toBe("connected");
+    // Another page of the same site says hello and a game word on the same-site channel.
+    const word = firstWord(aacGame!);
+    const source = { app: "other-tab" };
+    const events = [
+      createEvent(EVENT.HELLO, { capabilities: ["symbol.select"] }, { session: "other-tab-1", seq: 0, source }),
+      createEvent(EVENT.SYMBOL, { symbol: { text: word } }, { session: "other-tab-1", seq: 1, source }),
+    ];
+    const other = await context.newPage();
+    await other.goto(`${origin}/`);
+    await other.evaluate((evs) => {
+      const bc = new BroadcastChannel("aac-bridge");
+      for (const e of evs) bc.postMessage(e);
+      bc.close();
+    }, events);
+    await page.waitForTimeout(500);
+    expect(await handledCount(page)).toBe(0);
+    s.out.symbol({ text: word });
+    await expect.poll(() => handledCount(page)).toBe(1);
+    await other.close();
+    s.out.close();
+    await revokePairing({ relay: origin, token: s.token });
+  });
+
+  test("revoking ends the game's pairing", async ({ page }) => {
     const s = await pairedHub(page);
     await page.goto(`${origin}${aacGame!.route}?test`);
     await expect.poll(() => aacState(page)).toBe("connected");

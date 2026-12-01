@@ -31,7 +31,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 }
 
 /** Every word the bundle's games understand, so the AAC app can share only those. */
-function bundleWords(): Array<string | { word: string; synonyms?: string[] }> {
+function bundleWords(): Array<string | { word: string; synonyms?: string[]; keys?: string[] }> {
   return Object.values(vocabularies).flat();
 }
 
